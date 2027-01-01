@@ -1,0 +1,10 @@
+# Local database: docker compose up -d
+services:
+  db:
+    image: postgis/postgis:16-3.4
+    environment: { POSTGRES_USER: swrow, POSTGRES_PASSWORD: swrow, POSTGRES_DB: swrow }
+    ports: ["127.0.0.1:5433:5432"]
+    shm_size: 1gb
+    volumes: [db:/var/lib/postgresql/data]
+volumes:
+  db:
