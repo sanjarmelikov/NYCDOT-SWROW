@@ -32,3 +32,5 @@ dd { font-weight: 600; }
 }
 .legend { list-style: none; padding: 0; margin-top: 24px; font-size: 12px; }
 .legend li { padding-left: 8px; margin-bottom: 6px; border-left: 12px solid; }
+/* OpenStreetMap has no dark style, so darken its tiles here. */
+.leaflet-tile-pane { filter: invert(1) grayscale(1) brightness(0.8); }

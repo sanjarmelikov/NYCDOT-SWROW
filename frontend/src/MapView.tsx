@@ -87,8 +87,8 @@ function Layer({ source, borough, street, onSelect, onStatus }: Props) {
 export default function MapView(props: Props) {
   return (
     <MapContainer id="map" center={CENTERS.manhattan} zoom={MIN_ZOOM} preferCanvas>
-      <TileLayer url="https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png" maxZoom={19}
-        attribution="&copy; OpenStreetMap &copy; CARTO" />
+      <TileLayer url="https://tile.openstreetmap.org/{z}/{x}/{y}.png" maxZoom={19}
+        attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors' />
       <Layer {...props} />
     </MapContainer>
   );

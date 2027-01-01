@@ -7,7 +7,7 @@ const DIRECTIONS: Record<string, string> = {
 const NOTES = {
   measured: null,
   assumed_sidewalk: 'No sidewalk was found on at least one side, so 15 ft was assumed there.',
-  no_edge: 'No street edge was found here, usually because this line runs through an intersection. '
+  no_edge: 'No street edge was found here, often because this line runs through an intersection. '
     + 'Don’t rely on this width.',
 };
 
