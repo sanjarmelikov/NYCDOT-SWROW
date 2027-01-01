@@ -2,28 +2,36 @@
 Stage 0: Download the full NYC Planimetric Sidewalk dataset from NYC Open Data
 in chunks via the Socrata API, avoiding the 530MB single-file download limit.
 
-Writes to data/raw/NYC_Planimetric_Database__Sidewalk_20260410.geojson
-(overwrites the incomplete file if present).
+Writes to data/raw/NYC_Planimetric_Database__Sidewalk_<today>.geojson.
 
 Usage:
     python scripts/00_download_sidewalk.py
 """
 import json
 import time
-from pathlib import Path
 import urllib.request
+from datetime import date
+from pathlib import Path
 
 DATASET_ID = "52n9-sdep"
 BASE_URL   = f"https://data.cityofnewyork.us/resource/{DATASET_ID}.geojson"
 CHUNK      = 50_000
 OUT        = Path(__file__).resolve().parent.parent / "data" / "raw" / \
-             "NYC_Planimetric_Database__Sidewalk_20260410.geojson"
+             f"NYC_Planimetric_Database__Sidewalk_{date.today():%Y%m%d}.geojson"
 
 
-def fetch_chunk(limit, offset):
-    url = f"{BASE_URL}?$limit={limit}&$offset={offset}"
-    with urllib.request.urlopen(url, timeout=120) as r:
-        return json.loads(r.read())
+def fetch_chunk(limit, offset, attempts=4):
+    # Without a fixed $order, Socrata may return rows in a different order on
+    # each request, so paging could repeat some rows and miss others.
+    url = f"{BASE_URL}?$order=:id&$limit={limit}&$offset={offset}"
+    for attempt in range(attempts):
+        try:
+            with urllib.request.urlopen(url, timeout=120) as r:
+                return json.loads(r.read())
+        except OSError:  # URLError and timeouts
+            if attempt == attempts - 1:
+                raise
+            time.sleep(2 ** attempt)
 
 
 def run():

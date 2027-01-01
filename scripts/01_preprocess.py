@@ -10,22 +10,30 @@ Usage:
 """
 import argparse
 from pathlib import Path
+
 import geopandas as gpd
 from shapely.validation import make_valid
 
 ROOT = Path(__file__).resolve().parent.parent
 RAW = ROOT / "data" / "raw"
 OUT = ROOT / "data" / "processed"
-OUT.mkdir(parents=True, exist_ok=True)
 
 NY_STATE_PLANE = 2263
 
+# The date in each file name changes with every download; the newest one is used.
 SOURCES = {
-    "roadbed":      RAW / "NYC_Planimetric_Database__Roadbed_20260410.geojson",
-    "sidewalk":     RAW / "NYC_Planimetric_Database__Sidewalk_20260410.geojson",
-    "median":       RAW / "NYC_Planimetric_Database__Median_20260410.geojson",
-    "centerlines":  RAW / "SIDEWALK_LINE_20260410.geojson",
+    "roadbed":      "NYC_Planimetric_Database__Roadbed_*.geojson",
+    "sidewalk":     "NYC_Planimetric_Database__Sidewalk_*.geojson",
+    "median":       "NYC_Planimetric_Database__Median_*.geojson",
+    "centerlines":  "SIDEWALK_LINE_*.geojson",
 }
+
+
+def newest(pattern):
+    matches = sorted(RAW.glob(pattern))  # YYYYMMDD sorts by date
+    if not matches:
+        raise SystemExit(f"No file matches {RAW / pattern}. See the README for downloads.")
+    return matches[-1]
 
 
 def clean(gdf, layer_name):
@@ -52,7 +60,9 @@ def filter_centerlines(gdf):
 
 
 def run(bbox=None):
-    for name, path in SOURCES.items():
+    OUT.mkdir(parents=True, exist_ok=True)
+    for name, pattern in SOURCES.items():
+        path = newest(pattern)
         print(f"\nLoading {name} from {path.name} ...")
         gdf = gpd.read_file(path, bbox=bbox, engine="pyogrio")
         print(f"  read {len(gdf)} features, CRS {gdf.crs}")
