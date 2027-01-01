@@ -1,0 +1,8 @@
+{
+  "transects": 87840,
+  "original_s": 18.1,
+  "vectorised_s": 3.6,
+  "speedup": 5.1,
+  "different_where_there_is_no_median": 0,
+  "different_on_a_median": 8640
+}
