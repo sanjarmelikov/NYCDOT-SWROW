@@ -20,19 +20,14 @@ OUT = ROOT / "data" / "processed"
 
 NY_STATE_PLANE = 2263
 
-# The date in each file name changes with every download; the newest one is used.
-SOURCES = {
-    "roadbed":      "NYC_Planimetric_Database__Roadbed_*.geojson",
-    "sidewalk":     "NYC_Planimetric_Database__Sidewalk_*.geojson",
-    "median":       "NYC_Planimetric_Database__Median_*.geojson",
-    "centerlines":  "SIDEWALK_LINE_*.geojson",
-}
+LAYERS = ("roadbed", "sidewalk", "median", "centerlines")
 
 
-def newest(pattern):
-    matches = sorted(RAW.glob(pattern))  # YYYYMMDD sorts by date
+def newest(layer):
+    """The most recent download of a layer."""
+    matches = sorted(RAW.glob(f"{layer}_*.geojson"))  # YYYYMMDD sorts by date
     if not matches:
-        raise SystemExit(f"No file matches {RAW / pattern}. See the README for downloads.")
+        raise SystemExit(f"No {layer} file in {RAW}. Run scripts/00_download.py first.")
     return matches[-1]
 
 
@@ -61,8 +56,8 @@ def filter_centerlines(gdf):
 
 def run(bbox=None):
     OUT.mkdir(parents=True, exist_ok=True)
-    for name, pattern in SOURCES.items():
-        path = newest(pattern)
+    for name in LAYERS:
+        path = newest(name)
         print(f"\nLoading {name} from {path.name} ...")
         gdf = gpd.read_file(path, bbox=bbox, engine="pyogrio")
         print(f"  read {len(gdf)} features, CRS {gdf.crs}")

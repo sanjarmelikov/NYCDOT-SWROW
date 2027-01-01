@@ -1,8 +1,10 @@
 """Compare the vectorised width calculation with the original per-transect loop.
 
-Both measure the same made-up street grid. The original is read from git history.
+Both measure the same streets: a random sample of the real ones in data/processed,
+or a made-up grid if --grid is given. The original is read from git history.
 
-    python scripts/bench_widths.py --blocks 90 --out results/width_bench.json
+    python scripts/bench_widths.py --out results/width_bench.json
+    python scripts/bench_widths.py --grid 30
 """
 import argparse
 import importlib.util
@@ -46,12 +48,21 @@ def grid(n):
                         (i + 1) * BLOCK - half(i + 1), (j + 1) * BLOCK - half(j + 1))
             walk.append(block.difference(block.buffer(-12, join_style=2)))
     median = [box(k * BLOCK - 3, 10, k * BLOCK + 3, n * BLOCK - 10) for k in range(0, n, 5)]
-    cl = gpd.GeoDataFrame({"trafdir": ["TW", "TF"] * (len(lines) // 2), "st_label": "X",
-                           "physicalid": range(len(lines)), "borocode": "1"},
+    cl = gpd.GeoDataFrame({"trafdir": ["TW", "TF"] * (len(lines) // 2), "st_label": "X", "stname_label": "X",
+                           "physicalid": range(len(lines)), "borocode": "1", "boroughcode": "1"},
                           geometry=lines, crs=2263)
     frame = {k: gpd.GeoDataFrame(geometry=v, crs=2263)
              for k, v in (("roadbed", road), ("sidewalk", walk), ("median", median))}
     return {"centerlines": cl, **frame}
+
+
+def real(n):
+    """The full polygon layers and n random street centerlines."""
+    layers = {k: gpd.read_file(ROOT / "data" / "processed" / f"{k}.gpkg")
+              for k in ("centerlines", "roadbed", "sidewalk", "median")}
+    cl = layers["centerlines"].sample(n, random_state=1).reset_index(drop=True)
+    layers["centerlines"] = cl.assign(st_label=cl["stname_label"], borocode=cl["boroughcode"])
+    return layers
 
 
 def run_original(layers):
@@ -73,17 +84,20 @@ def run_original(layers):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("--blocks", type=int, default=30)
+    ap.add_argument("--streets", type=int, default=4000, help="how many real streets to sample")
+    ap.add_argument("--grid", type=int, help="use a made-up grid this many blocks wide instead")
     ap.add_argument("--out", type=Path)
     args = ap.parse_args()
-    layers = grid(args.blocks)
+    layers = grid(args.grid) if args.grid else real(args.streets)
     old, old_s = run_original(layers)
     current = load(ROOT / "scripts" / "02_calculate_widths.py", "current")
     start = time.perf_counter()
     new = current.calculate(*layers.values())
     new_s = time.perf_counter() - start
     differs = ((old[COLUMNS] - new[COLUMNS]).abs() > 0.11).any(axis=1)
-    report = {"transects": len(new), "original_s": round(old_s, 1), "vectorised_s": round(new_s, 1),
+    report = {"streets": "made-up grid" if args.grid else "real sample",
+              "transects": len(new), "original_s": round(old_s, 1),
+              "vectorised_s": round(new_s, 1),
               "speedup": round(old_s / new_s, 1),
               "different_where_there_is_no_median": int((differs & (new.median_ft == 0)).sum()),
               "different_on_a_median": int((differs & (new.median_ft > 0)).sum())}

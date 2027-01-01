@@ -45,6 +45,12 @@ def test_median_on_top_of_roadbed_is_counted_once():
     assert m["total_row_ft"] == pytest.approx(52)
 
 
+def test_sidewalk_on_top_of_a_median_is_counted_once():
+    m = measure([ROAD], [LEFT, RIGHT, box(-2, 0, 2, 200)], [box(-3, 0, 3, 200)])
+    assert (m["roadbed_ft"], m["median_ft"]) == pytest.approx((24, 2))
+    assert m["total_row_ft"] == pytest.approx(52)
+
+
 def test_median_between_two_roadbeds():
     m = measure([box(-15, 0, -3, 200), box(3, 0, 15, 200)], [LEFT, RIGHT], [box(-3, 0, 3, 200)])
     assert (m["roadbed_ft"], m["median_ft"]) == pytest.approx((24, 6))
@@ -106,3 +112,11 @@ def test_covered_matches_brute_force():
     for a in range(21):
         feet = {x for s, e in zip(start[arm == a], end[arm == a]) for x in range(int(s), int(e))}
         assert got[a] == pytest.approx(len(feet))
+
+
+def test_subdivide_keeps_the_shape():
+    blob = shapely.Point(0, 0).buffer(100, quad_segs=200).difference(shapely.Point(20, 0).buffer(30))
+    parts = tr.subdivide(np.array([blob], dtype=object), max_vertices=40)
+    assert shapely.get_num_coordinates(parts).max() <= 40
+    assert shapely.area(parts).sum() == pytest.approx(blob.area)
+    assert shapely.union_all(parts).symmetric_difference(blob).area == pytest.approx(0, abs=1e-6)

@@ -7,8 +7,10 @@ Usage:
     python scripts/02_calculate_widths.py [--half-width 60]
 """
 import argparse
+import os
 import sys
 import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import geopandas as gpd
@@ -20,7 +22,7 @@ sys.path.insert(0, str(ROOT))
 from rowwidth import transects as tr  # noqa: E402
 
 PROC = ROOT / "data" / "processed"
-BATCH = 100_000  # transects per batch; bounds memory use
+BATCH = 50_000  # transects per batch; bounds memory use
 
 
 def calculate(cl, roadbed, sidewalk, median, half_width=tr.HALF_TRANSECT_FT):
@@ -30,24 +32,27 @@ def calculate(cl, roadbed, sidewalk, median, half_width=tr.HALF_TRANSECT_FT):
     direction = cl["trafdir"].fillna("TW").astype(str).str.strip().replace("", "TW").to_numpy()
     layers = [tr.Layer(gdf.geometry.to_numpy()) for gdf in (roadbed, sidewalk, median)]
     line_idx, dist = tr.sample_points(lines)
-
-    frames = []
-    for i in range(0, len(line_idx), BATCH):
-        part = slice(i, i + BATCH)
-        frames.append(pd.DataFrame(tr.measure(
-            lines, direction == "TF", line_idx[part], dist[part], *layers,
-            half_len=half_width)))
-        print(f"  {min(i + BATCH, len(line_idx)):,}/{len(line_idx):,} transects")
-    if not frames:
+    if not len(line_idx):
         raise SystemExit("No centerline is long enough to measure")
+
+    def measure(start):
+        part = slice(start, start + BATCH)
+        return tr.measure(lines, direction == "TF", line_idx[part], dist[part], *layers,
+                          half_len=half_width)
+
+    # Shapely releases Python's global lock during geometry work, so threads can
+    # use every core while sharing one copy of the layers.
+    with ThreadPoolExecutor(os.cpu_count()) as threads:
+        frames = [pd.DataFrame(batch) for batch in
+                  threads.map(measure, range(0, len(line_idx), BATCH))]
 
     out = pd.concat(frames, ignore_index=True)
     widths = [c for c in out.columns if c.endswith("_ft")]
     out[widths] = out[widths].round(1)
     out.insert(0, "segment_id", np.arange(len(out)))
     out.insert(1, "physicalid", cl["physicalid"].to_numpy()[line_idx])
-    out.insert(2, "street_name", cl["st_label"].fillna("").str.strip().to_numpy()[line_idx])
-    out.insert(3, "borocode", cl["borocode"].to_numpy()[line_idx])
+    out.insert(2, "street_name", cl["stname_label"].fillna("").str.strip().to_numpy()[line_idx])
+    out.insert(3, "borocode", cl["boroughcode"].to_numpy()[line_idx])
     out.insert(4, "direction", direction[line_idx])
     return gpd.GeoDataFrame(out, geometry="geometry", crs=cl.crs)
 

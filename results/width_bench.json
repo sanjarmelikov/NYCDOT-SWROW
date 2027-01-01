@@ -1,8 +1,9 @@
 {
-  "transects": 87840,
-  "original_s": 18.1,
-  "vectorised_s": 3.6,
-  "speedup": 5.1,
-  "different_where_there_is_no_median": 0,
-  "different_on_a_median": 8640
+  "streets": "real sample",
+  "transects": 1784521,
+  "original_s": 912.1,
+  "vectorised_s": 54.7,
+  "speedup": 16.7,
+  "different_where_there_is_no_median": 21926,
+  "different_on_a_median": 140633
 }

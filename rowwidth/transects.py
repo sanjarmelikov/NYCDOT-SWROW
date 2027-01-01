@@ -22,11 +22,12 @@ ENDPOINT_BUFFER_FT = 15.0    # skip points this close to the end of a centerline
 DEFAULT_SIDEWALK_FT = 15.0   # assumed when an arm meets no sidewalk polygon
 TANGENT_STEP_FT = 0.5
 EDGE_TOLERANCE_FT = 0.5
+MAX_VERTICES = 256
 
 MEASURED = "measured"                  # a sidewalk was found on both sides
 ASSUMED_SIDEWALK = "assumed_sidewalk"  # at least one side uses the default
 NO_EDGE = "no_edge"                    # roadway runs past the arm's tip, so the width
-                                       # is unreliable (usually an intersection)
+                                       # is unreliable (often an intersection)
 
 
 @dataclass
@@ -68,11 +69,35 @@ class Intervals:
         return out
 
 
+def subdivide(polygons, max_vertices=MAX_VERTICES):
+    """Cut polygons in half until none has more than max_vertices.
+
+    One sidewalk polygon in the city data has over 30,000 vertices, and all of
+    them would be read for every arm that comes near it. Cutting is safe because
+    the pieces of an arm are merged again in Intervals.covered.
+    """
+    done = []
+    while len(polygons):
+        large = shapely.get_num_coordinates(polygons) > max_vertices
+        done.append(polygons[~large])
+        polygons = polygons[large]
+        x0, y0, x1, y1 = shapely.bounds(polygons).reshape(-1, 4).T
+        wide = x1 - x0 > y1 - y0
+        xm, ym = np.where(wide, (x0 + x1) / 2, x1), np.where(wide, y1, (y0 + y1) / 2)
+        first = shapely.box(x0, y0, xm, ym)
+        second = shapely.box(np.where(wide, xm, x0), np.where(wide, y0, ym), x1, y1)
+        halves = np.concatenate((shapely.intersection(polygons, first),
+                                 shapely.intersection(polygons, second)))
+        parts = shapely.get_parts(halves)
+        polygons = parts[shapely.get_type_id(parts) == 3]
+    return np.concatenate(done) if done else polygons
+
+
 class Layer:
     """Polygons plus a spatial index (an R-tree)."""
 
     def __init__(self, polygons):
-        self.polygons = np.asarray(polygons, dtype=object)
+        self.polygons = subdivide(np.asarray(polygons, dtype=object))
         self.tree = shapely.STRtree(self.polygons)
 
     def crossings(self, arms, centers):
@@ -135,10 +160,13 @@ def measure(lines, against_traffic, line_idx, dist, roadbed, sidewalk, median,
     limit = np.where(found, edge, half_len)
     road, med = road.clip(limit), med.clip(limit)
 
-    walk_ft = np.where(found, walk.covered(2 * n), DEFAULT_SIDEWALK_FT)
-    median_ft = med.covered(2 * n)
-    # Median polygons can lie on top of roadbed polygons. Count those feet once.
-    roadbed_ft = (road + med).covered(2 * n) - median_ft
+    # Polygons in different layers can overlap. Count each foot once, as sidewalk
+    # first, then median, then roadbed.
+    walk_only = walk.covered(2 * n)
+    walk_and_median = (walk + med).covered(2 * n)
+    walk_ft = np.where(found, walk_only, DEFAULT_SIDEWALK_FT)
+    median_ft = walk_and_median - walk_only
+    roadbed_ft = (walk + med + road).covered(2 * n) - walk_and_median
     open_end = ~found & (road.furthest(2 * n) >= half_len - EDGE_TOLERANCE_FT)
 
     swap = against_traffic[line_idx]

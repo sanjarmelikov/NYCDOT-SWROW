@@ -49,11 +49,9 @@ def audit(rows):
         count["assumed_sides"] += assumed
         count["transects_with_assumed_side"] += assumed > 0
         count["zero_roadbed"] += road == 0
-        if med > 0:
-            count["with_median"] += 1
-            # pieces longer than the line they were measured on => double counting
-            measured = road + med + sum(s for s in (left, right) if s != DEFAULT_SIDEWALK_FT)
-            count["median_overlaps_roadbed"] += measured > length + 2
+        # Pieces longer than the line they were measured on mean double counting.
+        measured = road + med + sum(s for s in (left, right) if s != DEFAULT_SIDEWALK_FT)
+        count["double_counted"] += measured > length + 2
         streets[(boro, pid)].append((sid, road, assumed))
 
     for v in streets.values():
@@ -79,8 +77,7 @@ def audit(rows):
         "transects_with_assumed_sidewalk_pct":
             round(100 * count["transects_with_assumed_side"] / n, 1),
         "zero_roadbed": count["zero_roadbed"],
-        "transects_with_median": count["with_median"],
-        "median_overlaps_roadbed": count["median_overlaps_roadbed"],
+        "double_counted": count["double_counted"],
         "inflated_roadbed_pct_at_street_ends":
             round(100 * count["end_inflated"] / max(count["end"], 1), 1),
         "inflated_roadbed_pct_mid_street":

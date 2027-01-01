@@ -99,8 +99,8 @@ def load_layers(cur):
     cl = gpd.read_file(PROC / "centerlines.gpkg")
     cur.execute("CREATE TEMP TABLE cl (LIKE centerline) ON COMMIT DROP")
     copy(cur, "cl", zip(
-        cl["physicalid"].astype(int), cl["st_label"].fillna("").str.strip(),
-        cl["borocode"].astype(int).map(BORO), cl["trafdir"].fillna("TW"),
+        cl["physicalid"].astype(int), cl["stname_label"].fillna("").str.strip(),
+        cl["boroughcode"].astype(int).map(BORO), cl["trafdir"].fillna("TW"),
         shapely.to_wkb(shapely.set_srid(cl.geometry.to_numpy(), 2263), hex=True,
                        include_srid=True)))
     # A multi-part street becomes several rows upstream; keep its longest part.
