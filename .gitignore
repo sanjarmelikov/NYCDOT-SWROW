@@ -223,3 +223,6 @@ out/
 
 # Per-borough GeoJSONs are too large for GitHub — tiles are used instead
 web/data/lineseg_*.geojson
+
+# Frontend
+node_modules/

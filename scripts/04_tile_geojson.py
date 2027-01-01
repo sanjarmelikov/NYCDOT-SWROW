@@ -8,8 +8,8 @@ Usage:
 """
 import json
 import math
-from pathlib import Path
 from collections import defaultdict
+from pathlib import Path
 
 CELL = 0.01  # degrees per tile side
 BOROUGHS = ['manhattan', 'bronx', 'brooklyn', 'queens', 'staten_island']
@@ -34,6 +34,9 @@ def run():
 
         out_dir = TILES / borough
         out_dir.mkdir(parents=True, exist_ok=True)
+        # Clear the last run first, or tiles that no longer exist stay published.
+        for old in out_dir.glob("*.geojson"):
+            old.unlink()
 
         print(f"Tiling {borough}...")
         with open(src) as f:
@@ -57,14 +60,16 @@ def run():
         for key, features in tiles.items():
             out = out_dir / f"{key}.geojson"
             with open(out, 'w') as f:
-                json.dump({'type': 'FeatureCollection', 'features': features}, f)
+                json.dump({'type': 'FeatureCollection', 'features': features}, f,
+                          separators=(',', ':'))
 
         # write street index: { "broadway": ["-7401_4073", ...], ... }
         idx_out = TILES / borough / 'street_index.json'
         with open(idx_out, 'w') as f:
-            json.dump({k: list(v) for k, v in street_index.items()}, f)
+            json.dump({k: sorted(v) for k, v in sorted(street_index.items())}, f)
 
-        print(f"  {borough}: {len(tiles)} tiles, {len(street_index)} streets, {len(data['features'])} segments")
+        print(f"  {borough}: {len(tiles)} tiles, {len(street_index)} streets, "
+              f"{len(data['features'])} segments")
 
 
 if __name__ == '__main__':

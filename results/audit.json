@@ -1,0 +1,30 @@
+{
+  "transects": 1784521,
+  "duplicate_segment_ids": 0,
+  "street_centerlines": 107223,
+  "transects_by_borough": {
+    "bronx": 254426,
+    "brooklyn": 433851,
+    "manhattan": 168045,
+    "queens": 669431,
+    "staten_island": 258768
+  },
+  "directions": {
+    "FT": 498808,
+    "NV": 15648,
+    "TF": 457535,
+    "TW": 812530
+  },
+  "total_row_ft": {
+    "p5": 43.7,
+    "median": 60.6,
+    "p95": 134.5,
+    "max": 150.0
+  },
+  "assumed_sidewalk_pct_of_sides": 24.2,
+  "transects_with_assumed_sidewalk_pct": 32.5,
+  "zero_roadbed": 15784,
+  "double_counted": 0,
+  "inflated_roadbed_pct_at_street_ends": 42.9,
+  "inflated_roadbed_pct_mid_street": 2.0
+}
