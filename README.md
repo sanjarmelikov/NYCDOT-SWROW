@@ -1,8 +1,8 @@
 # NYC Street Width Viewer
 
 How wide is a New York City street, from property line to property line? This project measures that
-right-of-way (ROW) width every 20 ft along 106,466 street centerlines in all five boroughs:
-1,787,022 measurements, each split into left sidewalk, roadway, median and right sidewalk.
+right-of-way (ROW) width every 20 ft along 107,223 street centerlines in all five boroughs:
+1,784,521 measurements, each split into left sidewalk, roadway, median and right sidewalk.
 
 **Live map:** [sanjarmelikov.github.io/NYCDOT-SWROW](https://sanjarmelikov.github.io/NYCDOT-SWROW/)
 
@@ -13,7 +13,8 @@ right-of-way (ROW) width every 20 ft along 106,466 street centerlines in all fiv
 I built the measurement pipeline and the first Leaflet map in April and May 2026, during my spring
 internship at NYC DOT. The PostGIS database, REST API and React app in this repository are a January 2027
 rebuild of the internship work, not the original code. The width calculation was also rewritten then.
-All the data comes from NYC Open Data.
+All the data comes from NYC Open Data, last
+downloaded on January 1, 2027.
 
 ## How it works
 
@@ -59,10 +60,13 @@ cd frontend && VITE_API_URL=http://localhost:8000 npm run dev
 
 ### Rebuild the data
 
-Download the planimetric **Roadbed** and **Median** layers and the **street centerlines** from
-[NYC Open Data](https://opendata.cityofnewyork.us) as GeoJSON, and save them in `data/raw/` as
-`NYC_Planimetric_Database__Roadbed_YYYYMMDD.geojson`, `NYC_Planimetric_Database__Median_YYYYMMDD.geojson`
-and `SIDEWALK_LINE_YYYYMMDD.geojson`. Then run scripts `00` to `04` in order; `00` downloads the sidewalks.
+```bash
+python scripts/00_download.py           # 1.2 GB from NYC Open Data into data/raw/
+python scripts/01_preprocess.py
+python scripts/02_calculate_widths.py
+python scripts/03_export_geojson.py
+python scripts/04_tile_geojson.py
+```
 
 ## Results
 
@@ -70,23 +74,31 @@ Measured on a 4-CPU Linux machine. Each file in `results/` comes from the script
 
 | What | Before | After | Script |
 | --- | --- | --- | --- |
-| Map viewport query on 1.79M rows, median | 95.3 ms | 5.9 ms | `scripts/bench_queries.py` |
-| Measuring 87,840 transects on a test grid | 18.1 s | 3.6 s | `scripts/bench_widths.py` |
+| Measuring the whole city, 1.78M transects | 15 min 12 s | 55 s | `scripts/bench_widths.py --streets 117250` |
+| Map viewport query on 1.78M rows, median | 95.7 ms | 6.4 ms | `scripts/bench_queries.py` |
 
-For the query, "before" has no spatial index and no partitions. Partitioning by borough alone gives 35.1 ms.
-The GiST index alone gives 5.8 ms, so once the index exists, partitioning adds no speed to this query.
+- **Measuring:** "before" is the original version, which handled one transect at a time in Python. The new one
+  works on arrays, cuts very large polygons into pieces and uses every CPU core.
+- **Query:** "before" has no spatial index and no partitions. Partitioning by borough alone gives 44.2 ms and the
+  GiST index alone gives 6.3 ms, so once the index exists, partitioning adds no speed to this query.
 
 ## Accuracy
 
-`scripts/audit_tiles.py` checks the published measurements. In this data:
+Every measurement has a `quality` label, and the map colors it accordingly:
 
-- **24% of sidewalk widths are assumed.** Where no sidewalk polygon is found, the pipeline uses 15 ft. This
-  affects about 33% of measurements. The map colors them differently.
-- **Widths at intersections are unreliable.** There the measuring line runs down the cross street. At the first
-  or last point of a block, 44% of roadway widths are far above the block's median, against 2% elsewhere.
-- **The line reaches 60 ft each way**, so streets wider than 120 ft are cut short.
-- **Some medians are counted twice** in the published tiles: about 120,000 measurements where median and
-  roadbed polygons overlap. The code is fixed, but the tiles have not been regenerated since.
+| Quality | Share | Meaning |
+| --- | --- | --- |
+| `measured` | 68% | A sidewalk was found on both sides |
+| `assumed_sidewalk` | 14% | No sidewalk polygon on at least one side, so 15 ft is used there |
+| `no_edge` | 18% | The roadway runs past the end of the measuring line, so the width is unreliable |
+
+About half of the `no_edge` cases are within 55 ft of the end of a block, where the measuring line can run down
+the cross street. Streets wider
+than 120 ft are another cause, because the line reaches 60 ft each way. Sidewalk polygons can also include plazas,
+which makes some sidewalks look very wide.
+
+`scripts/audit_tiles.py` checks the published tiles. The May 2026 tiles counted overlapping polygons twice in
+125,507 measurements; the current ones have none.
 
 The widths have not been checked against field measurements.
 
